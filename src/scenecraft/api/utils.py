@@ -99,12 +99,12 @@ def _get_project_settings(project_dir: Path) -> dict:
 
 def _get_image_backend(project_dir: Path) -> str:
     """Get image generation backend from project settings."""
-    return _get_project_settings(project_dir).get("image_backend", "vertex")
+    return _get_project_settings(project_dir).get("image_backend", "google")
 
 
 def _get_video_backend(project_dir: Path) -> str:
     """Get video generation backend from project settings."""
-    return _get_project_settings(project_dir).get("video_backend", "vertex")
+    return _get_project_settings(project_dir).get("video_backend", "google")
 
 
 __all__ = [

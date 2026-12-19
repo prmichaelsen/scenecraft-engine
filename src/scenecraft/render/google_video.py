@@ -150,6 +150,30 @@ def _retry_video_generation(generate_fn, client, output_path, max_retries: int =
     )
 
 
+def google_backend() -> str:
+    """Which Google API the engine uses: "aistudio" (API key) or "vertex" (ADC).
+
+    SCENECRAFT_GOOGLE_BACKEND picks it. When unset, "aistudio" is used if
+    GOOGLE_API_KEY is set, otherwise "vertex" (the original behaviour).
+    """
+    import os
+    choice = (os.environ.get("SCENECRAFT_GOOGLE_BACKEND") or "").strip().lower()
+    if choice in ("aistudio", "google", "vertex"):
+        return "vertex" if choice == "vertex" else "aistudio"
+    return "aistudio" if os.environ.get("GOOGLE_API_KEY") else "vertex"
+
+
+def make_google_client() -> "GoogleVideoClient":
+    """Build the Google client for the configured backend (see google_backend)."""
+    return GoogleVideoClient(vertex=(google_backend() == "vertex"))
+
+
+def veo_model(default: str) -> str:
+    """Veo model id; SCENECRAFT_VEO_MODEL overrides the code's default."""
+    import os
+    return os.environ.get("SCENECRAFT_VEO_MODEL") or default
+
+
 class GoogleVideoClient:
     """Stylize images with Nano Banana and generate video clips with Veo."""
 
@@ -189,6 +213,27 @@ class GoogleVideoClient:
 
         self._genai = genai
         self._types = types
+
+    def _veo_model_id(self, requested: str) -> str:
+        """Resolve a Veo model id for the active backend.
+
+        SCENECRAFT_VEO_MODEL wins. Otherwise Vertex ids pass through, and on AI
+        Studio the Vertex ids are mapped to their AI Studio preview names.
+        """
+        override = veo_model("")
+        if override:
+            return override
+        if self._vertex:
+            return requested
+        ai_studio = {
+            "veo-3.1-generate-001": "veo-3.1-generate-preview",
+            "veo-3.1-fast-generate-001": "veo-3.1-fast-generate-preview",
+        }
+        return ai_studio.get(requested, requested)
+
+    def _audio_kwargs(self, generate_audio: bool) -> dict:
+        """generate_audio is a Vertex-only config field; the Gemini API rejects it."""
+        return {"generate_audio": generate_audio} if self._vertex else {}
 
     def _save_generated_video(self, generated_video, output_path: str) -> None:
         """Download and save a generated video, handling both Vertex and AI Studio."""
@@ -625,14 +670,14 @@ class GoogleVideoClient:
                 number_of_videos=1,
                 duration_seconds=8,
                 person_generation="allow_adult",
-                generate_audio=generate_audio,
+                **self._audio_kwargs(generate_audio),
                 **({"reference_images": ref_images} if ref_images else {}),
                 **({"negative_prompt": negative_prompt} if negative_prompt else {}),
                 **({"seed": seed} if seed is not None else {}),
             )
             return _retry_on_429(
                 self.client.models.generate_videos,
-                model=model,
+                model=self._veo_model_id(model),
                 prompt=prompt,
                 image=img,
                 config=config,
@@ -701,7 +746,7 @@ class GoogleVideoClient:
                 number_of_videos=1,
                 duration_seconds=veo_duration,
                 person_generation="allow_adult",
-                generate_audio=generate_audio,
+                **self._audio_kwargs(generate_audio),
                 last_frame=end_img,
                 **({"reference_images": ref_images} if ref_images else {}),
                 **({"negative_prompt": negative_prompt} if negative_prompt else {}),
@@ -709,7 +754,7 @@ class GoogleVideoClient:
             )
             return _retry_on_429(
                 self.client.models.generate_videos,
-                model="veo-3.1-generate-001",
+                model=self._veo_model_id("veo-3.1-generate-001"),
                 prompt=prompt,
                 image=start_img,
                 config=config,

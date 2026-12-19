@@ -771,9 +771,9 @@ async def extend_video(
             from pathlib import Path as _Path
             import subprocess as _sp
 
-            from scenecraft.render.google_video import GoogleVideoClient
+            from scenecraft.render.google_video import GoogleVideoClient, make_google_client
 
-            client = GoogleVideoClient(vertex=True)
+            client = make_google_client()
             job_manager.update_progress(job_id, 0, "Extracting last frame...")
             pool_segs = proj / "pool" / "segments"
             pool_segs.mkdir(parents=True, exist_ok=True)

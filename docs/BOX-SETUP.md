@@ -48,7 +48,12 @@ covers it; a name under `prmichaelsen.reflecttech.ai` would not be).
     uv venv --python 3.12 .venv
     uv pip install --python .venv/bin/python -e .
 
-Base install only (no `[ai]` / `[google]` extras), so no AI features.
+Base install, plus `google-genai` and `Pillow` (the `[google]` extra)
+for Google image and video generation:
+
+    uv pip install --python .venv/bin/python "google-genai>=1.0.0" Pillow
+
+No `[ai]` extra, so no AI chat.
 
 ## 2. First login
 
@@ -117,6 +122,27 @@ Frontend:
   cookie forwarding for server-side fetches, and `SCENECRAFT_ALLOWED_HOSTS`.
   The April server functions call the engine with no credentials, so
   without this every page 401s once the engine has auth.
+
+## 5b. Google key and backend (added 2026-12-19)
+
+The service's `reflect secret exec` line also passes
+`GOOGLE_API_KEY=scenecraft.gemini_key` (an AI Studio key), and the unit
+sets `Environment=SCENECRAFT_GOOGLE_BACKEND=aistudio`. Restart with
+`XDG_RUNTIME_DIR=/run/user/$(id -u) systemctl --user restart
+scenecraft-engine`.
+
+`SCENECRAFT_GOOGLE_BACKEND` is `aistudio` (API key) or `vertex` (ADC
+plus `GOOGLE_CLOUD_PROJECT`). Unset, it is `aistudio` when
+`GOOGLE_API_KEY` is set and `vertex` otherwise. Code:
+`make_google_client()` in `src/scenecraft/render/google_video.py`.
+`SCENECRAFT_VEO_MODEL` overrides the Veo model id.
+
+Checked 2026-12-19: with this key, `models.list` shows Gemini image
+models and `gemini-omni-1.2-flash`, and no Veo model; `models.get` on
+five Veo ids returns 404. Google's docs say the Veo 3.1 preview models
+on the Gemini API shut down on 2026-10-22. So video generation through
+SceneCraft's Veo code does not work on AI Studio. Image generation
+(`gemini-2.5-flash-image`) was not run.
 
 ## 6. What works and what does not
 

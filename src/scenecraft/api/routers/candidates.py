@@ -223,9 +223,9 @@ async def generate_staged_candidate(
     def _run():  # pragma: no cover — background thread, timing-dependent
         try:
             from scenecraft.db import get_meta as _get_meta_stg
-            from scenecraft.render.google_video import GoogleVideoClient
+            from scenecraft.render.google_video import GoogleVideoClient, make_google_client
 
-            client = GoogleVideoClient(vertex=True)
+            client = make_google_client()
             _img_model = _get_meta_stg(pdir).get("image_model", "replicate/nano-banana-2")
 
             from scenecraft.api.utils import _next_variant

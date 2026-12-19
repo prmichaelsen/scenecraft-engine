@@ -39,7 +39,7 @@ def _next_variant_num(directory: Path, ext: str = ".png") -> int:
 
 def _image_backend(project_dir: Path) -> str:
     from scenecraft.db import get_meta
-    return (get_meta(project_dir) or {}).get("image_backend", "vertex")
+    return (get_meta(project_dir) or {}).get("image_backend", "google")
 
 
 def start_keyframe_generation(
@@ -86,10 +86,10 @@ def start_keyframe_generation(
     def _run():
         try:
             from concurrent.futures import ThreadPoolExecutor
-            from scenecraft.render.google_video import GoogleVideoClient
+            from scenecraft.render.google_video import GoogleVideoClient, make_google_client
             from scenecraft.db import get_meta, update_keyframe
 
-            client = GoogleVideoClient(vertex=True)
+            client = make_google_client()
             img_model = (get_meta(project_dir) or {}).get("image_model", "replicate/nano-banana-2")
             completed = {"n": 0}
 
@@ -196,7 +196,7 @@ def start_transition_generation(
     negative_prompt = tr.get("negativePrompt") or None
     veo_seed = tr.get("seed")
 
-    vid_backend = meta.get("video_backend", "vertex")
+    vid_backend = meta.get("video_backend", "google")
     slots_to_process = [slot_index] if slot_index is not None else list(range(n_slots))
     total_jobs = count * len(slots_to_process)
 
@@ -209,7 +209,7 @@ def start_transition_generation(
     def _run():
         try:
             from concurrent.futures import ThreadPoolExecutor
-            from scenecraft.render.google_video import GoogleVideoClient
+            from scenecraft.render.google_video import GoogleVideoClient, make_google_client
             from scenecraft.db import add_tr_candidate
             import uuid as _uuid
 
@@ -218,7 +218,7 @@ def start_transition_generation(
                 _, _, runway_model = vid_backend.partition("/")
                 client = RunwayVideoClient(model=runway_model or "veo3.1_fast")
             else:
-                client = GoogleVideoClient(vertex=True)
+                client = make_google_client()
 
             pool_segs_dir = project_dir / "pool" / "segments"
             pool_segs_dir.mkdir(parents=True, exist_ok=True)

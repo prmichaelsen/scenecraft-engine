@@ -1398,9 +1398,9 @@ def escalate_keyframe(
 
             from scenecraft.db import get_meta as _get_meta2
             from scenecraft.db import update_keyframe
-            from scenecraft.render.google_video import GoogleVideoClient
+            from scenecraft.render.google_video import GoogleVideoClient, make_google_client
 
-            img_client = GoogleVideoClient(vertex=True)
+            img_client = make_google_client()
             _image_model = _get_meta2(pdir).get("image_model", "replicate/nano-banana-2")
             candidates_dir = pdir / "keyframe_candidates" / "candidates" / f"section_{kf_id}"
             candidates_dir.mkdir(parents=True, exist_ok=True)
@@ -1624,9 +1624,9 @@ def generate_keyframe_variations(
             # Generate images
             from scenecraft.db import get_meta as _get_meta
             from scenecraft.db import update_keyframe
-            from scenecraft.render.google_video import GoogleVideoClient
+            from scenecraft.render.google_video import GoogleVideoClient, make_google_client
 
-            img_client = GoogleVideoClient(vertex=True)
+            img_client = make_google_client()
             _image_model = _get_meta(pdir).get("image_model", "replicate/nano-banana-2")
             candidates_dir = pdir / "keyframe_candidates" / "candidates" / f"section_{kf_id}"
             candidates_dir.mkdir(parents=True, exist_ok=True)
@@ -1717,8 +1717,8 @@ def generate_keyframe_candidates(
 
         def _run_freeform():
             try:
-                from scenecraft.render.google_video import GoogleVideoClient
-                client = GoogleVideoClient(vertex=True)
+                from scenecraft.render.google_video import GoogleVideoClient, make_google_client
+                client = make_google_client()
                 import time as _time
                 for i in range(count):
                     v = existing_count + i + 1
@@ -1763,8 +1763,8 @@ def generate_keyframe_candidates(
 
         def _run_refine():
             try:
-                from scenecraft.render.google_video import GoogleVideoClient
-                client = GoogleVideoClient(vertex=True)
+                from scenecraft.render.google_video import GoogleVideoClient, make_google_client
+                client = make_google_client()
                 import time as _time
                 for i in range(count):
                     v = existing_count + i + 1
@@ -1829,10 +1829,10 @@ def generate_keyframe_candidates(
 
     def _run():
         try:
-            from scenecraft.render.google_video import GoogleVideoClient
+            from scenecraft.render.google_video import GoogleVideoClient, make_google_client
             from scenecraft.db import get_meta as _get_meta_gen, update_keyframe as _upd_kf2
             from concurrent.futures import ThreadPoolExecutor
-            client = GoogleVideoClient(vertex=True)
+            client = make_google_client()
             _img_model = _get_meta_gen(_pdir).get("image_model", "replicate/nano-banana-2")
 
             def _gen_one(v):

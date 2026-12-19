@@ -2102,7 +2102,7 @@ def generate_transition_candidates(
 
     def _run():
         try:
-            from scenecraft.render.google_video import GoogleVideoClient, PromptRejectedError
+            from scenecraft.render.google_video import GoogleVideoClient, make_google_client, google_backend, PromptRejectedError
             from concurrent.futures import ThreadPoolExecutor, as_completed
 
             if vid_backend.startswith("runway"):
@@ -2110,8 +2110,8 @@ def generate_transition_candidates(
                 _, _, runway_model = vid_backend.partition("/")
                 client = RunwayVideoClient(model=runway_model or "veo3.1_fast")
             else:
-                client = GoogleVideoClient(vertex=True)
-            job_manager.update_progress(job_id, 0, f"Starting video generation ({vid_backend})...")
+                client = make_google_client()  # "aistudio" (API key) or "vertex" (ADC); see google_backend()
+            job_manager.update_progress(job_id, 0, f"Starting video generation ({vid_backend}, {google_backend() if not vid_backend.startswith("runway") else "runway"})...")
 
             import uuid as _uuid
             pool_segs_dir = _pdir / "pool" / "segments"
