@@ -1,0 +1,130 @@
+<!-- @scry.entry
+id: design.scenecraft-box-setup-guide~d6b5ee3c
+kind: design
+status: active
+weight: 0.8
+tags: ["topic:scenecraft", "scenecraft", "topic:setup", "setup", "topic:deploy", "deploy", "scope:scenecraft-engine", "systemd", "cloudflare-tunnel"]
+summary: >
+  How SceneCraft (scenecraft-engine backend plus scenecraft frontend) was
+  installed and run on the reflect box without API keys: venv install,
+  two systemd user services bound to 127.0.0.1, one public hostname on
+  the existing Cloudflare tunnel with SceneCraft's own login, and the
+  code fixes the April code needed. Every command was run on 2026-12-19
+  unless marked untested. Also: scenecraft setup, install scenecraft,
+  run scenecraft on the box, scenecraft-engine install, scenecraft
+  systemd, scenecraft tunnel, scenecraft login, bootstrap admin, vite
+  proxy, SCENECRAFT_PROXY_BACKEND, scenecraft.admin_password.
+rationale: >
+  The engine README is stale (describes an older tool) and the April code
+  predates the engine's auth, so a future agent re-installing SceneCraft
+  needs the working sequence and the fixes in one place.
+applies: >
+  installing SceneCraft, restarting or debugging the SceneCraft services,
+  moving SceneCraft to another box, adding a SceneCraft hostname
+seeded_questions:
+  - "How do I run SceneCraft on the box?"
+  - "Where do the SceneCraft services live and what ports?"
+  - "scenecraft engine install without api keys"
+  - "Why does the SceneCraft frontend need a vite proxy and session gate?"
+@scry.entry.end -->
+
+# SceneCraft on the reflect box (no API keys)
+
+Two repos, each on a local branch `box-setup` (not pushed):
+
+| part     | path                                          | listens         |
+|----------|-----------------------------------------------|-----------------|
+| engine   | `~/.acp/projects/scenecraft-engine` (`.venv`) | 127.0.0.1:8890 (HTTP), 127.0.0.1:8891 (WebSocket) |
+| frontend | `~/.acp/projects/scenecraft` (`node_modules`) | 127.0.0.1:3400  |
+| projects | `~/.scenecraft/projects`                      |                 |
+
+Public URL: `https://scenecraft-prmichaelsen.reflecttech.ai` (one
+label under `reflecttech.ai`, so the free universal certificate
+covers it; a name under `prmichaelsen.reflecttech.ai` would not be).
+
+## 1. Engine
+
+    cd ~/.acp/projects/scenecraft-engine
+    uv venv --python 3.12 .venv
+    uv pip install --python .venv/bin/python -e .
+
+Base install only (no `[ai]` / `[google]` extras), so no AI features.
+
+## 2. First login
+
+The admin user is created from env at engine start when no user exists.
+The secrets are `scenecraft.admin_email` and `scenecraft.admin_password`
+(`reflect secret ls`). The service passes them with `reflect secret
+exec`, so the values never appear in a unit file or log.
+
+## 3. Services
+
+`~/.config/systemd/user/scenecraft-engine.service` runs
+
+    reflect secret exec SCENECRAFT_BOOTSTRAP_ADMIN_EMAIL=scenecraft.admin_email \
+      SCENECRAFT_BOOTSTRAP_ADMIN_PASSWORD=scenecraft.admin_password -- \
+      .venv/bin/scenecraft server --host 127.0.0.1 --port 8890 \
+      --work-dir /home/prmichaelsen/.scenecraft/projects
+
+`~/.config/systemd/user/scenecraft-frontend.service` runs
+`node node_modules/vite/bin/vite.js dev --port 3400 --host 127.0.0.1`
+(not `npm run dev`, whose script binds all interfaces) with
+environment:
+
+    VITE_SCENECRAFT_API_URL=https://scenecraft-prmichaelsen.reflecttech.ai
+    VITE_SCENECRAFT_WS_URL=wss://scenecraft-prmichaelsen.reflecttech.ai/sc-ws
+    SCENECRAFT_PROXY_BACKEND=http://127.0.0.1:8890
+    SCENECRAFT_PROXY_WS_PORT=8891
+    SCENECRAFT_ALLOWED_HOSTS=scenecraft-prmichaelsen.reflecttech.ai
+
+Both have `Restart=always`. Control with
+`XDG_RUNTIME_DIR=/run/user/1000 systemctl --user restart scenecraft-engine`.
+Both came back within seconds after `kill -9`.
+
+## 4. Public route
+
+- Tunnel `ab075e8e-957c-4718-8e39-0afbdd5d98b4` (token-managed, the
+  dashboard's tunnel): ingress rule `scenecraft-prmichaelsen.reflecttech.ai`
+  to `http://127.0.0.1:3400`, placed before the 404 catch-all.
+- DNS: proxied CNAME to `<tunnel id>.cfargotunnel.com`.
+- Worker route `scenecraft-prmichaelsen.reflecttech.ai/*` with no
+  script. Without it the zone's `*.reflecttech.ai/*` route serves the
+  dashboard worker instead of the tunnel.
+
+Login is SceneCraft's own (cookie session). The frontend's vite config
+puts everything on one origin: `/api`, `/auth`, `/oauth` proxy to the
+engine, `/sc-ws` forwards WebSockets only for a valid session, and a
+session gate redirects HTML requests and refuses `/_serverFn` calls
+without one. Logged out you reach `/login` and the static assets only.
+
+## 5. Code fixes (branch `box-setup`)
+
+Engine:
+- `pyproject.toml`: declare `PyJWT` (imported at load by `vcs/auth.py`).
+- `api/routers/pool.py`, `mix_render.py`: `_log` import fixes (uploads
+  failed with 500).
+- `files.py`, `keyframes.py`, `transitions.py`: routers had no
+  `current_user` dependency, so project files and keyframe/transition
+  writes were open to anonymous requests. All 192 documented routes now
+  return 401 anonymously except login, logout and the OAuth callback.
+
+Frontend:
+- `vite.config.ts`: the proxy, WebSocket gate, session gate, per-request
+  cookie forwarding for server-side fetches, and `SCENECRAFT_ALLOWED_HOSTS`.
+  The April server functions call the engine with no credentials, so
+  without this every page 401s once the engine has auth.
+
+## 6. What works and what does not
+
+Checked: login and logout, project create, pool upload of video and
+WAV, audio track and clip, timeline playback at 390x844 and 1440x900,
+chat WebSocket connects, `bounce-upload` accepts a WAV.
+
+Not checked or needs keys: AI chat, Imagen/Veo generation, music,
+foley, transcription. The in-editor bounce is an AI-chat round trip, so
+only the upload endpoint was exercised. Video on the timeline (keyframe
+and transition rendering) was not exercised. There is no `/health`
+route; any unauthenticated path returns 401.
+
+The editor layout on a phone is the desktop dock layout squeezed to
+390px; it works but is cramped.
