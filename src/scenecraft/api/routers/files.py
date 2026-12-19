@@ -25,7 +25,7 @@ from scenecraft.api.deps import current_user, project_dir
 from scenecraft.api.errors import ApiError
 from scenecraft.api.streaming import file_response_with_range
 
-router = APIRouter(prefix="/api/projects", tags=["files"])
+router = APIRouter(prefix="/api/projects", tags=["files"], dependencies=[Depends(current_user)])
 
 
 def _resolve_project_file(work_dir: Path, name: str, file_path: str) -> Path:

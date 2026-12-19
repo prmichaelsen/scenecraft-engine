@@ -29,7 +29,7 @@ from typing import Any
 from fastapi import APIRouter, Body, Depends, Request
 from fastapi.responses import JSONResponse
 
-from scenecraft.api.deps import project_dir, project_lock
+from scenecraft.api.deps import current_user, project_dir, project_lock
 from scenecraft.api.errors import ApiError
 from scenecraft.api.models.transitions import (
     BatchDeleteTransitionsBody,
@@ -56,7 +56,7 @@ from scenecraft.api.models.transitions import (
 )
 from scenecraft.api.utils import _log, _get_video_backend
 
-router = APIRouter(tags=["transitions"])
+router = APIRouter(tags=["transitions"], dependencies=[Depends(current_user)])
 
 
 def _work_dir(request: Request) -> Path:

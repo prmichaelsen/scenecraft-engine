@@ -29,7 +29,7 @@ from typing import Any
 from fastapi import APIRouter, Body, Depends, Request
 from fastapi.responses import JSONResponse
 
-from scenecraft.api.deps import project_dir, project_lock
+from scenecraft.api.deps import current_user, project_dir, project_lock
 from scenecraft.api.errors import ApiError
 from scenecraft.api.models.keyframes import (
     AddKeyframeBody,
@@ -58,7 +58,7 @@ from scenecraft.api.models.keyframes import (
 )
 from scenecraft.api.utils import _log, _next_variant, _get_image_backend
 
-router = APIRouter(tags=["keyframes"])
+router = APIRouter(tags=["keyframes"], dependencies=[Depends(current_user)])
 
 
 # ---------------------------------------------------------------------------
