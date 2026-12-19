@@ -97,9 +97,42 @@ def _get_project_settings(project_dir: Path) -> dict:
         return {}
 
 
+DEFAULT_IMAGE_BACKEND = "replicate/nano-banana-2"
+KEYFRAME_MAX_ATTEMPTS = 3
+KEYFRAME_RETRY_DELAY_S = 5
+
+
 def _get_image_backend(project_dir: Path) -> str:
-    """Get image generation backend from project settings."""
-    return _get_project_settings(project_dir).get("image_backend", "google")
+    """Get image generation backend from project settings.
+
+    Defaults to Replicate nano-banana-2. A project that sets image_backend
+    explicitly (for example "google" for Imagen) keeps that choice.
+    """
+    return _get_project_settings(project_dir).get("image_backend") or DEFAULT_IMAGE_BACKEND
+
+
+def run_bounded(fn, *, attempts: int = KEYFRAME_MAX_ATTEMPTS, delay_s: float = KEYFRAME_RETRY_DELAY_S,
+                on_retry=None, sleep=None):
+    """Call fn() up to `attempts` times, waiting delay_s * try between tries.
+
+    Returns fn's result. After the last failed attempt, raises RuntimeError
+    naming the attempt count and the last error, so a job can fail with a
+    message the UI shows instead of retrying forever.
+    """
+    import time as _t
+    sleep = sleep or _t.sleep
+    last = None
+    for n in range(1, attempts + 1):
+        try:
+            return fn()
+        except Exception as e:  # noqa: BLE001
+            last = e
+            if n >= attempts:
+                break
+            if on_retry:
+                on_retry(n, e)
+            sleep(delay_s * n)
+    raise RuntimeError(f"Image generation failed after {attempts} attempts: {last}") from last
 
 
 def _get_video_backend(project_dir: Path) -> str:
@@ -113,5 +146,7 @@ __all__ = [
     "_next_variant",
     "_get_project_settings",
     "_get_image_backend",
+    "DEFAULT_IMAGE_BACKEND",
+    "run_bounded",
     "_get_video_backend",
 ]

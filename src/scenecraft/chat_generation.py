@@ -39,7 +39,7 @@ def _next_variant_num(directory: Path, ext: str = ".png") -> int:
 
 def _image_backend(project_dir: Path) -> str:
     from scenecraft.db import get_meta
-    return (get_meta(project_dir) or {}).get("image_backend", "google")
+    return (get_meta(project_dir) or {}).get("image_backend") or "replicate/nano-banana-2"
 
 
 def start_keyframe_generation(

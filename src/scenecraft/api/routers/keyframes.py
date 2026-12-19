@@ -56,7 +56,7 @@ from scenecraft.api.models.keyframes import (
     UpdatePromptBody,
     UpdateTimestampBody,
 )
-from scenecraft.api.utils import _log, _next_variant, _get_image_backend
+from scenecraft.api.utils import _log, _next_variant, _get_image_backend, run_bounded
 
 router = APIRouter(tags=["keyframes"], dependencies=[Depends(current_user)])
 
@@ -1724,15 +1724,14 @@ def generate_keyframe_candidates(
                     v = existing_count + i + 1
                     out_path = str(candidates_dir / f"v{v}.png")
                     varied = f"{prompt}, variation {v}" if v > 1 else prompt
-                    while True:
-                        try:
-                            client.generate_image(varied, out_path, aspect_ratio=aspect_ratio, image_backend=img_backend)
-                            _log(f"  freeform v{v} done")
-                            break
-                        except Exception as e:
-                            _log(f"  freeform v{v} failed: {e} -- retrying in 60s")
-                            job_manager.update_progress(job_id, i + 1, f"v{v} failed, retrying in 60s...")
-                            _time.sleep(60)
+                    run_bounded(
+                        lambda: client.generate_image(varied, out_path, aspect_ratio=aspect_ratio, image_backend=img_backend),
+                        on_retry=lambda n, e, v=v, i=i: (
+                            _log(f"  freeform v{v} attempt {n} failed: {e}"),
+                            job_manager.update_progress(job_id, i + 1, f"v{v} attempt {n} failed, retrying..."),
+                        ),
+                    )
+                    _log(f"  freeform v{v} done")
                     job_manager.update_progress(job_id, i + 1, f"v{v} done")
 
                 all_cands = sorted([
@@ -1770,14 +1769,13 @@ def generate_keyframe_candidates(
                     v = existing_count + i + 1
                     out_path = str(candidates_dir / f"v{v}.png")
                     varied = f"{refinement_prompt}, variation {v}" if v > 1 else refinement_prompt
-                    while True:
-                        try:
-                            client.transform_image(str(source_img), varied, out_path, image_backend=img_backend)
-                            break
-                        except Exception as e:
-                            _log(f"  v{v} failed: {e} -- retrying in 60s")
-                            job_manager.update_progress(job_id, i + 1, f"v{v} failed, retrying in 60s...")
-                            _time.sleep(60)
+                    run_bounded(
+                        lambda: client.transform_image(str(source_img), varied, out_path, image_backend=img_backend),
+                        on_retry=lambda n, e, v=v, i=i: (
+                            _log(f"  v{v} attempt {n} failed: {e}"),
+                            job_manager.update_progress(job_id, i + 1, f"v{v} attempt {n} failed, retrying..."),
+                        ),
+                    )
                     job_manager.update_progress(job_id, i + 1, f"v{v} done")
 
                 from scenecraft.db import update_keyframe as _upd_kf
@@ -1842,20 +1840,19 @@ def generate_keyframe_candidates(
                     job_manager.update_progress(job_id, v - _existing_count, f"v{v} cached")
                     return
                 varied = f"{_prompt}, variation {v}" if v > 1 else _prompt
-                while True:
-                    try:
-                        client.stylize_image(str(_source_path), varied, out_path, image_model=_img_model)
-                        _log(f"    {_kf_id} v{v} done")
-                        break
-                    except Exception as e:
-                        _log(f"    {_kf_id} v{v} FAILED: {e} -- retrying in 60s")
-                        job_manager.update_progress(job_id, v - _existing_count, f"v{v} failed, retrying in 60s...")
-                        _time.sleep(60)
+                run_bounded(
+                    lambda: client.stylize_image(str(_source_path), varied, out_path, image_model=_img_model),
+                    on_retry=lambda n, e: (
+                        _log(f"    {_kf_id} v{v} attempt {n} failed: {e}"),
+                        job_manager.update_progress(job_id, v - _existing_count, f"v{v} attempt {n} failed, retrying..."),
+                    ),
+                )
+                _log(f"    {_kf_id} v{v} done")
                 job_manager.update_progress(job_id, v - _existing_count, f"v{v}")
 
             variants = list(range(_existing_count + 1, _existing_count + count + 1))
             with ThreadPoolExecutor(max_workers=count) as pool:
-                pool.map(_gen_one, variants)
+                list(pool.map(_gen_one, variants))
 
             all_cands = sorted([
                 f"keyframe_candidates/candidates/section_{_kf_id}/{f.name}"

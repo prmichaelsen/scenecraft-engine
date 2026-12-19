@@ -137,6 +137,7 @@ async def create_project(body: CreateProjectBody, request: Request) -> dict:
         get_db(pd)
         meta = {
             "title": name,
+            "image_backend": "replicate/nano-banana-2",
             "fps": body.fps if body.fps is not None else 24,
             "resolution": body.resolution or [1920, 1080],
             "motion_prompt": body.motionPrompt or "",
