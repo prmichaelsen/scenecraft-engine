@@ -449,8 +449,11 @@ async def get_keyframes(name: str, request: Request) -> dict:
             "remap": tr.get("remap"),
             "selected": tr.get("selected"),
             "hasSelectedVideos": has_selected_videos,
-            "slotCandidates": slot_candidates,
-            "slotCandidateDetails": slot_candidate_details,
+            # The editor reads these two keys by these exact names (the Videos
+            # tab shows candidateDetails["slot_0"]). They were once renamed
+            # slotCandidates/slotCandidateDetails, which left the tab empty.
+            "candidates": slot_candidates,
+            "candidateDetails": slot_candidate_details,
             "trackId": tr.get("track_id", "track_1"),
             "label": tr.get("label", ""),
             "labelColor": tr.get("label_color", ""),

@@ -2073,7 +2073,13 @@ def generate_transition_candidates(
     negative_prompt = req_negative_prompt if req_negative_prompt else tr.get("negativePrompt", "") or None
     veo_seed = req_seed if req_seed is not None else tr.get("seed")
 
-    _log(f"  veo: {tr_id} {from_kf_id}->{to_kf_id} prompt={prompt[:60]!r} dur={slot_duration}s "
+    if text_only:
+        _frames = "text only, no images"
+    elif no_end_frame:
+        _frames = f"start {from_kf_id} only, no end frame"
+    else:
+        _frames = f"start {from_kf_id} + end {to_kf_id}"
+    _log(f"  video: {tr_id} {_frames} prompt={prompt[:60]!r} dur={slot_duration}s "
          f"count={count} existing={existing_count} ingredients={len(ingredient_paths) if ingredient_paths else 0} "
          f"negPrompt={bool(negative_prompt)} seed={veo_seed}")
 
