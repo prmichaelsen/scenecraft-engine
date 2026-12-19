@@ -197,14 +197,17 @@ about 12 seconds. Replicate showed four `google/nano-banana-2`
 predictions at 1K; at the $0.067 per image listed on the model page,
 that is about $0.27 (the invoice was not checked).
 
-Not checked on Replicate, and a trap: `"freeform": true` (no source
-image) does not use this model. It reads the project setting
-`image_backend`, whose default is `google` (Imagen), and with an AI
-Studio key that fails with "only supported in Gemini Enterprise Agent
-Platform mode". The job then retries every 60 seconds forever, so a
-failing freeform job keeps running until the engine restarts. Setting
-the project's `image_backend` to `replicate/nano-banana-2` should send
-freeform to Replicate; that was not run.
+Prompt-only keyframes (`"freeform": true`, no source image) read the
+project setting `image_backend`. Since 2026-12-19 it defaults to
+`replicate/nano-banana-2`, for new and existing projects that never set
+it. A project that sets `image_backend` to `google` still gets Imagen,
+which fails with an AI Studio key ("only supported in Gemini Enterprise
+Agent Platform mode"). Keyframe jobs make 3 attempts (waits of 5 and 10
+seconds) and then fail with "Image generation failed after 3 attempts:
+<error>"; the editor shows that text under the Candidates buttons.
+Checked live: one prompt-only keyframe completed on the default in
+about 10 seconds, and a project set to `google` failed after the
+bounded attempts.
 
 The session cookie is `Secure`, so a script over plain http must send
 the cookie header itself (Python's cookie jar drops it).
