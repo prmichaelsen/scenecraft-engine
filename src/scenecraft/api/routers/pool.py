@@ -249,7 +249,7 @@ async def get_pool_segment_peaks(
 
 def _log(msg: str) -> None:
     """Mirror legacy ``_log``. Used for observability in dev."""
-    from scenecraft.api.deps import _log as _deps_log
+    from scenecraft.api.utils import _log as _deps_log
 
     _deps_log(msg)
 
