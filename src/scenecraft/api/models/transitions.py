@@ -187,6 +187,8 @@ class GenerateTransitionCandidatesBody(_TrBody):
     ingredients: list[str] | None = Field(default=None)
     negativePrompt: str | None = Field(default=None)
     seed: int | None = Field(default=None)
+    videoModel: str | None = Field(default=None)
+    textOnly: bool = Field(default=False)
 
 
 # ---------------------------------------------------------------------------

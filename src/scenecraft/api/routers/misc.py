@@ -24,3 +24,14 @@ async def get_config() -> dict:
     from scenecraft.config import load_config
 
     return load_config()
+
+
+@router.get(
+    "/api/video-models",
+    operation_id="list_video_models",
+    summary="Video generation models this server can call, and the default",
+)
+async def list_video_models() -> dict:
+    from scenecraft.render.video_models import available_video_models, default_video_model
+
+    return {"models": available_video_models(), "default": default_video_model()}

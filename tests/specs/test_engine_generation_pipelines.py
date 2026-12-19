@@ -1216,13 +1216,18 @@ class TestEndToEnd:
         assert status == 400, f"bad-request: {status} {body!r}"
 
     def test_e2e_generate_transition_candidates_endpoint(
-        self, engine_server, project_name, patched_google,
+        self, engine_server, project_name, patched_google, monkeypatch,
     ):
         """covers R4, R22, R23, R24, row #9 (e2e) — POST /generate-transition-candidates.
 
         Outputs land at pool/segments/<uuid>.mp4 (R22), pool_segments row
         is inserted (R23), tr_candidates junction row links (R24).
         """
+        import scenecraft.render.google_video as gv
+        import scenecraft.render.video_models as vm
+        monkeypatch.setenv("GOOGLE_API_KEY", "test-key")
+        chosen = []
+        monkeypatch.setattr(vm, "make_video_client", lambda mid: (chosen.append(mid), gv.GoogleVideoClient())[1])
         pdir = self._project_dir(engine_server, project_name)
         _gen_seed_keyframe(pdir, "kf_E2A")
         _gen_seed_keyframe(pdir, "kf_E2B")
@@ -1243,6 +1248,55 @@ class TestEndToEnd:
         # Must use a fresh path — DB pool may be open from server side.
         rows = scdb.get_tr_candidates(pdir, "tr_e2e_1", slot=0)
         assert len(rows) >= 1, f"tr_candidate-linked: {rows!r}"
+        # No model was requested and the project names none that is listed,
+        # so the default (Omni 1.2 Flash) is used.
+        assert chosen == ["omni/gemini-omni-1.2-flash"], chosen
+
+    def test_e2e_generate_transition_unlisted_model_is_400(
+        self, engine_server, project_name, monkeypatch,
+    ):
+        """A requested model the box cannot call is refused, not swapped."""
+        monkeypatch.setenv("GOOGLE_API_KEY", "test-key")
+        monkeypatch.delenv("RUNWAY_API_KEY", raising=False)
+        pdir = self._project_dir(engine_server, project_name)
+        _gen_seed_keyframe(pdir, "kf_U1")
+        _gen_seed_keyframe(pdir, "kf_U2")
+        _gen_seed_transition(pdir, "tr_unl", from_kf="kf_U1", to_kf="kf_U2",
+                             slots=1, duration_seconds=4)
+        status, body = engine_server.json(
+            "POST", f"/api/projects/{project_name}/generate-transition-candidates",
+            {"transitionId": "tr_unl", "count": 1, "videoModel": "runway/veo3.1_fast"},
+        )
+        assert status == 400 and "not available" in body["error"], (status, body)
+
+    def test_e2e_generate_transition_failure_ends_as_failed_job(
+        self, engine_server, project_name, monkeypatch,
+    ):
+        """A generation error fails the job with the error text; no endless retry."""
+        import scenecraft.render.video_models as vm
+        monkeypatch.setenv("GOOGLE_API_KEY", "test-key")
+        calls = []
+
+        class _Boom:
+            def generate_video_transition(self, **kw):
+                calls.append(1)
+                raise RuntimeError("Omni request failed (HTTP 400: nope)")
+
+        monkeypatch.setattr(vm, "make_video_client", lambda mid: _Boom())
+        pdir = self._project_dir(engine_server, project_name)
+        _gen_seed_keyframe(pdir, "kf_F1")
+        _gen_seed_keyframe(pdir, "kf_F2")
+        _gen_seed_transition(pdir, "tr_fail", from_kf="kf_F1", to_kf="kf_F2",
+                             slots=1, duration_seconds=4)
+        status, body = engine_server.json(
+            "POST", f"/api/projects/{project_name}/generate-transition-candidates",
+            {"transitionId": "tr_fail", "count": 1},
+        )
+        assert status == 200, (status, body)
+        job = self._wait_for_jm_job(body["jobId"], timeout=10)
+        assert job.status == "failed", job.status
+        assert "HTTP 400" in (job.error or str(job.__dict__)), job.__dict__
+        assert len(calls) == 1
 
     def test_e2e_generate_transition_missing_tr(
         self, engine_server, project_name,

@@ -208,3 +208,35 @@ freeform to Replicate; that was not run.
 
 The session cookie is `Secure`, so a script over plain http must send
 the cookie header itself (Python's cookie jar drops it).
+
+## 8. Video models
+
+Video generation defaults to Gemini Omni 1.2 Flash
+(`omni/gemini-omni-1.2-flash`, AI Studio, uses `GOOGLE_API_KEY`). Omni
+refuses `generateContent`; the client in
+`src/scenecraft/render/omni_video.py` calls
+`POST /v1beta/interactions` with a `video` response format. Minimum
+length is 3 seconds; the engine clamps to 3-15. Price per second of
+output (Google's page, read 2026-12-19): $0.023 at 360p, $0.07 at
+720p. The engine asks for 720p; set `SCENECRAFT_OMNI_RESOLUTION=360p`
+in the unit environment for cheap testing.
+
+`GET /api/video-models` lists the models this box can call, and
+`POST /generate-transition-candidates` takes an optional `videoModel`
+(one of those ids) and `textOnly: true` (prompt only, no keyframe;
+Omni only). A model that is not listed is refused with 400, not
+swapped. Veo is not listed: Google shut it down on AI Studio on
+2026-10-22; Veo on Vertex appears only with
+`SCENECRAFT_GOOGLE_BACKEND=vertex` and `GOOGLE_CLOUD_PROJECT` set
+(untested here), Runway only with `RUNWAY_API_KEY` (not set here).
+A project's `video_backend` setting is used only when it names a
+listed model; the old default `google` no longer selects anything.
+
+A failed clip fails the job with the provider's error text. Omni
+retries only 429 and 5xx, three tries in all.
+
+Checked 2026-12-19 through `POST /generate-transition-candidates` on
+`smoketest` at 360p, 4 seconds: one `textOnly` clip and one
+`noEndFrame` (image-to-video from a keyframe) clip, each about 15
+seconds, about $0.09 each by the price page. Two-frame transitions
+(start and end image sent together) were not run live.

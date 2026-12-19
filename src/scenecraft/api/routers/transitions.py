@@ -1998,6 +1998,7 @@ def generate_transition_candidates(
     req_ingredients = body.ingredients
     req_negative_prompt = body.negativePrompt
     req_seed = body.seed
+    text_only = body.textOnly
 
     _log(f"[generate-transition-candidates] tr={tr_id} count={count} duration={duration} "
          f"useNextTrFrame={use_next_tr_frame} noEndFrame={no_end_frame} generateAudio={generate_audio} "
@@ -2022,10 +2023,13 @@ def generate_transition_candidates(
     start_img = str(selected_kf_dir / f"{from_kf_id}.png")
     end_img = str(selected_kf_dir / f"{to_kf_id}.png")
 
-    if not Path(start_img).exists():
+    if text_only:
+        # Text-to-video: the prompt is the only input, no keyframe images.
+        no_end_frame = True
+    elif not Path(start_img).exists():
         raise ApiError("BAD_REQUEST", f"Start keyframe image not found: {from_kf_id}", status_code=400)
 
-    if use_next_tr_frame:
+    if use_next_tr_frame and not text_only:
         from scenecraft.db import get_transitions as _get_all_trs
         all_trs = _get_all_trs(pdir)
         next_tr = next((t for t in all_trs if t["from"] == to_kf_id and t.get("track_id") == tr.get("track_id")), None)
@@ -2076,7 +2080,17 @@ def generate_transition_candidates(
     from scenecraft.ws_server import job_manager
     job_id = job_manager.create_job("transition_candidates", total=count, meta={"transitionId": tr_id, "project": name})
 
-    vid_backend = _get_video_backend(pdir)
+    from scenecraft.render.video_models import UnknownVideoModel, pick_video_model
+    from scenecraft.api.utils import _get_project_settings
+    try:
+        vid_backend = pick_video_model(
+            body.videoModel, _get_project_settings(pdir).get("video_backend")
+        )
+        if text_only and not vid_backend.startswith("omni/"):
+            raise UnknownVideoModel(f"{vid_backend} cannot make a clip from text alone; pick an Omni model or use a keyframe start.")
+    except UnknownVideoModel as e:
+        job_manager.fail_job(job_id, str(e))
+        raise ApiError("BAD_REQUEST", str(e), status_code=400)
 
     # Capture closure variables for the background thread
     _pdir = pdir
@@ -2105,13 +2119,9 @@ def generate_transition_candidates(
             from scenecraft.render.google_video import GoogleVideoClient, make_google_client, google_backend, PromptRejectedError
             from concurrent.futures import ThreadPoolExecutor, as_completed
 
-            if vid_backend.startswith("runway"):
-                from scenecraft.render.google_video import RunwayVideoClient
-                _, _, runway_model = vid_backend.partition("/")
-                client = RunwayVideoClient(model=runway_model or "veo3.1_fast")
-            else:
-                client = make_google_client()  # "aistudio" (API key) or "vertex" (ADC); see google_backend()
-            job_manager.update_progress(job_id, 0, f"Starting video generation ({vid_backend}, {google_backend() if not vid_backend.startswith("runway") else "runway"})...")
+            from scenecraft.render.video_models import make_video_client
+            client = make_video_client(vid_backend)
+            job_manager.update_progress(job_id, 0, f"Starting video generation ({vid_backend})...")
 
             import uuid as _uuid
             pool_segs_dir = _pdir / "pool" / "segments"
@@ -2141,13 +2151,14 @@ def generate_transition_candidates(
                 job_manager.complete_job(job_id, {"transitionId": tr_id, "candidates": {}})
                 return
 
-            _log(f"[job {job_id}] Generating {len(gen_jobs)} Veo clips for {tr_id}...")
+            _log(f"[job {job_id}] Generating {len(gen_jobs)} video clips for {tr_id}...")
             completed_count = [0]
             rejected = []
+            errors: list[str] = []
 
             gen_params_template = {
-                "provider": vid_backend.split("/")[0] if "/" in vid_backend else vid_backend,
-                "model": vid_backend.split("/")[1] if "/" in vid_backend else None,
+                "provider": vid_backend.split("/")[0],
+                "model": vid_backend.split("/", 1)[1] if "/" in vid_backend else None,
                 "prompt": _prompt,
                 "negative_prompt": _negative_prompt,
                 "seed": _veo_seed,
@@ -2206,7 +2217,13 @@ def generate_transition_candidates(
 
             def _gen(j):
                 try:
-                    if _no_end_frame:
+                    if text_only:
+                        client.generate_video_from_text(
+                            prompt=_prompt, output_path=j["output"],
+                            duration_seconds=int(_slot_duration),
+                            on_status=lambda msg: job_manager.update_progress(job_id, completed_count[0], msg),
+                        )
+                    elif _no_end_frame:
                         client.generate_video_from_image(
                             image_path=j["start"], prompt=_prompt,
                             output_path=j["output"], duration_seconds=int(_slot_duration),
@@ -2269,6 +2286,8 @@ def generate_transition_candidates(
                         job_manager.update_progress(job_id, completed_count[0], f"warning: {tr_id}: prompt rejected after {max_rejection_retries} attempts")
                 except Exception as e:
                     _log(f"    warning: {tr_id} slot_{j['slot']} {j.get('seg_uuid', '?')[:8]} FAILED: {e}")
+                    errors.append(str(e))
+                    job_manager.update_progress(job_id, completed_count[0], f"warning: generation failed: {str(e)[:200]}")
 
             with ThreadPoolExecutor(max_workers=min(len(gen_jobs), 4)) as pool:
                 futures = [pool.submit(_gen, j) for j in gen_jobs]
@@ -2289,6 +2308,11 @@ def generate_transition_candidates(
             if rejected:
                 result["rejected"] = rejected
                 result["rejectionMessage"] = f"Prompt rejected for {len(rejected)} variant(s) after retries"
+            if errors and completed_count[0] == 0 and not rejected:
+                job_manager.fail_job(job_id, f"Video generation failed ({vid_backend}): {errors[0][:300]}")
+                return
+            if errors:
+                result["errors"] = errors
             job_manager.complete_job(job_id, result)
         except Exception as e:
             _log(f"[job {job_id}] FAILED: {e}")
