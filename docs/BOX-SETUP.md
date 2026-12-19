@@ -54,7 +54,11 @@ Base install only (no `[ai]` / `[google]` extras), so no AI features.
 
 The admin user is created from env at engine start when no user exists.
 The secrets are `scenecraft.admin_email` and `scenecraft.admin_password`
-(`reflect secret ls`). The service passes them with `reflect secret
+(`reflect secret ls`). Changing the secrets later does not change the
+login: the bootstrap runs only while no email user exists. To apply new
+values, update the admin row (`users` table in the server DB under the
+projects dir: `email`, `password_hash` from `scenecraft.auth.hash_password`)
+and clear its `auth_sessions`, or use `scenecraft users`. The service passes them with `reflect secret
 exec`, so the values never appear in a unit file or log.
 
 ## 3. Services
