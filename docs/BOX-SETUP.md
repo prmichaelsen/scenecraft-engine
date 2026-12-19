@@ -175,3 +175,36 @@ on 2026-06-15 (chat got a 404). All seven call sites now name
 Checked 2026-12-19: one chat message over `ws://127.0.0.1:8891/ws/chat/smoketest`
 got the reply "pong". Keyframe text, transition text and audio
 intelligence use the same key and model; they were not run.
+
+## 5d. Replicate key and keyframe images (added 2026-12-19)
+
+The service's `reflect secret exec` line also passes
+`REPLICATE_API_TOKEN=replicate.api_token`. This turns on keyframe image
+generation on the default model `replicate/nano-banana-2` (stylize,
+refine, candidates). The secret is the token the postcards track uses;
+never print it.
+
+Install the client into the engine venv: `uv pip install --python
+.venv/bin/python replicate` (the `replicate` extra in `pyproject.toml`).
+Restart the engine after the unit file change (`systemctl --user
+daemon-reload && systemctl --user restart scenecraft-engine`; in a
+non-login shell set `XDG_RUNTIME_DIR=/run/user/$(id -u)` first).
+
+Checked 2026-12-19: on project `smoketest`, a keyframe with a source
+image and a prompt, `POST /api/projects/smoketest/generate-keyframe-candidates`
+with `{"keyframeId": ..., "count": 4}` wrote four 1376x768 PNGs in
+about 12 seconds. Replicate showed four `google/nano-banana-2`
+predictions at 1K; at the $0.067 per image listed on the model page,
+that is about $0.27 (the invoice was not checked).
+
+Not checked on Replicate, and a trap: `"freeform": true` (no source
+image) does not use this model. It reads the project setting
+`image_backend`, whose default is `google` (Imagen), and with an AI
+Studio key that fails with "only supported in Gemini Enterprise Agent
+Platform mode". The job then retries every 60 seconds forever, so a
+failing freeform job keeps running until the engine restarts. Setting
+the project's `image_backend` to `replicate/nano-banana-2` should send
+freeform to Replicate; that was not run.
+
+The session cookie is `Secure`, so a script over plain http must send
+the cookie header itself (Python's cookie jar drops it).
