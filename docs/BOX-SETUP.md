@@ -53,7 +53,10 @@ for Google image and video generation:
 
     uv pip install --python .venv/bin/python "google-genai>=1.0.0" Pillow
 
-No `[ai]` extra, so no AI chat.
+For AI chat, keyframe and transition text, and audio intelligence, add
+the `[ai]` extra (`anthropic`, `mcp`):
+
+    uv pip install --python .venv/bin/python "anthropic>=0.30.0" "mcp>=1.0.0"
 
 ## 2. First login
 
@@ -158,3 +161,17 @@ route; any unauthenticated path returns 401.
 
 The editor layout on a phone is the desktop dock layout squeezed to
 390px; it works but is cramped.
+
+## 5c. Anthropic key and chat model (added 2026-12-19)
+
+The service's `reflect secret exec` line also passes
+`ANTHROPIC_API_KEY=scenecraft.anthropic_key`. Without it chat answers
+"ANTHROPIC_API_KEY not configured on server".
+
+The April code named `claude-sonnet-4-20250514`, which Anthropic retired
+on 2026-06-15 (chat got a 404). All seven call sites now name
+`claude-sonnet-5-5`, on branch `chat-model-sonnet-5-5`.
+
+Checked 2026-12-19: one chat message over `ws://127.0.0.1:8891/ws/chat/smoketest`
+got the reply "pong". Keyframe text, transition text and audio
+intelligence use the same key and model; they were not run.

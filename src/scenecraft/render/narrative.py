@@ -661,7 +661,7 @@ def generate_transition_actions(yaml_path: str) -> None:
         _log(f"  [{i+1}/{len(needs_action)}] {tr['id']}: {tr['from']} -> {tr['to']} ({tr['duration_seconds']}s)...")
 
         response = client.messages.create(
-            model="claude-sonnet-4-20250514",
+            model="claude-sonnet-5-5",
             max_tokens=300,
             messages=[{"role": "user", "content": user_content}],
         )
@@ -758,7 +758,7 @@ def generate_slot_keyframe_candidates(
         _log(f"  {tr['id']}: generating {n_intermediates} intermediate keyframe prompts...")
 
         response = anthropic_client.messages.create(
-            model="claude-sonnet-4-20250514",
+            model="claude-sonnet-5-5",
             max_tokens=1000,
             messages=[{"role": "user", "content": user_content}],
         )

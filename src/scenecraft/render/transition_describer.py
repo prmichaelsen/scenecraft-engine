@@ -73,7 +73,7 @@ Rules:
     user_parts.append({"type": "text", "text": " ".join(context_parts)})
 
     response = client.messages.create(
-        model="claude-sonnet-4-20250514",
+        model="claude-sonnet-5-5",
         max_tokens=300,
         system=system,
         messages=[{"role": "user", "content": user_parts}],

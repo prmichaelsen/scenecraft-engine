@@ -1372,7 +1372,7 @@ def escalate_keyframe(
             )
 
             response = client_llm.messages.create(
-                model="claude-sonnet-4-20250514",
+                model="claude-sonnet-5-5",
                 max_tokens=4096,
                 messages=[
                     {
@@ -1596,7 +1596,7 @@ def generate_keyframe_variations(
             job_manager.update_progress(job_id, 0, "Generating prompts with Claude...")
 
             response = client_llm.messages.create(
-                model="claude-sonnet-4-20250514",
+                model="claude-sonnet-5-5",
                 max_tokens=4096,
                 messages=[
                     {
@@ -1995,7 +1995,7 @@ def suggest_keyframe_prompts(
             batch_suggestions = None
             for attempt in range(3):
                 response = client.messages.create(
-                    model="claude-sonnet-4-20250514",
+                    model="claude-sonnet-5-5",
                     max_tokens=16384,
                     messages=[{"role": "user", "content": batch_prompt}],
                 )
@@ -2090,7 +2090,7 @@ def enhance_keyframe_prompt(
         )
 
         response = client.messages.create(
-            model="claude-sonnet-4-20250514",
+            model="claude-sonnet-5-5",
             max_tokens=400,
             messages=[{"role": "user", "content": prompt_text}],
         )

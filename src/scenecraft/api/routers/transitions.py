@@ -1610,7 +1610,7 @@ def generate_transition_action(
             ]
 
             response = client.messages.create(
-                model="claude-sonnet-4-20250514",
+                model="claude-sonnet-5-5",
                 max_tokens=300,
                 messages=[{"role": "user", "content": user_content}],
             )
@@ -1656,7 +1656,7 @@ def generate_transition_action(
                 ]
 
                 response = client.messages.create(
-                    model="claude-sonnet-4-20250514",
+                    model="claude-sonnet-5-5",
                     max_tokens=300,
                     messages=[{"role": "user", "content": user_content}],
                 )
@@ -1745,7 +1745,7 @@ def enhance_transition_action(
         from anthropic import Anthropic
         client = Anthropic(api_key=api_key)
         response = client.messages.create(
-            model="claude-sonnet-4-20250514",
+            model="claude-sonnet-5-5",
             max_tokens=400,
             messages=[{"role": "user", "content": user_content}],
         )

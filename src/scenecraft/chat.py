@@ -5364,7 +5364,7 @@ async def _stream_response(
         for _ in range(10):  # cap at 10 tool iterations per user message
             streamed_text_this_turn = ""
             async with client.messages.stream(
-                model="claude-sonnet-4-20250514",
+                model="claude-sonnet-5-5",
                 max_tokens=4096,
                 system=system_prompt,
                 messages=messages,

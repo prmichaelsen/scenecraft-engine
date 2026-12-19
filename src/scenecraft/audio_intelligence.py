@@ -1065,7 +1065,7 @@ These sensitivity levels are directives from the user controlling how aggressive
     _log("    Sending to Claude (streaming)...")
     text = ""
     with client.messages.stream(
-        model="claude-sonnet-4-20250514",
+        model="claude-sonnet-5-5",
         max_tokens=32768,
         system=system_prompt,
         messages=[{"role": "user", "content": user_prompt}],
@@ -1248,7 +1248,7 @@ Respond with ONLY a JSON array of rules. No markdown, no explanation outside the
     _log("    Sending to Claude (streaming)...")
     text = ""
     with client.messages.stream(
-        model="claude-sonnet-4-20250514",
+        model="claude-sonnet-5-5",
         max_tokens=8192,
         system=system_prompt,
         messages=[{"role": "user", "content": user_prompt}],
