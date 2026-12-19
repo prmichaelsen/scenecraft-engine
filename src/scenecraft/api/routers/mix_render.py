@@ -25,6 +25,7 @@ from starlette.responses import FileResponse
 
 from scenecraft.api.deps import current_user, project_dir
 from scenecraft.api.errors import ApiError
+from scenecraft.api.utils import _log
 from scenecraft.api.models.audio import (
     GenerateDescriptionsBody,
     GenerateDspBody,
