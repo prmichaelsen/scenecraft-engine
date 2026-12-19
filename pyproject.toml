@@ -28,6 +28,8 @@ dependencies = [
     "fastapi>=0.110",
     "uvicorn[standard]>=0.27",
     "python-multipart>=0.0.9",
+    # vcs/auth.py imports jwt at module load; was missing from the base install.
+    "PyJWT>=2.8",
 ]
 
 [project.optional-dependencies]
