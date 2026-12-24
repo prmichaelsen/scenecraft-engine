@@ -10,7 +10,11 @@ summary: >
   two systemd user services bound to 127.0.0.1, one public hostname on
   the existing Cloudflare tunnel with SceneCraft's own login, and the
   code fixes the April code needed. Every command was run on 2026-12-19
-  unless marked untested. Also: scenecraft setup, install scenecraft,
+  unless marked untested. Since 2026-12-21 both services are stopped
+  and their unit files removed, by the originator's order; the first
+  section says where the files are and how to put them back. Also:
+  scenecraft down, scenecraft stopped, services removed, 502,
+  systemd-units-removed-2026-12-21, scenecraft setup, install scenecraft,
   run scenecraft on the box, scenecraft-engine install, scenecraft
   systemd, scenecraft tunnel, scenecraft login, bootstrap admin, vite
   proxy, SCENECRAFT_PROXY_BACKEND, scenecraft.admin_password.
@@ -29,6 +33,41 @@ seeded_questions:
 @scry.entry.end -->
 
 # SceneCraft on the reflect box (no API keys)
+
+## 0. Current state: off since 2026-12-21, on purpose
+
+SceneCraft is not running on the box, and nothing starts it at boot.
+The originator ordered this by voice on 2026-12-21 ("Stop them both and
+remove the service that starts them. We need some CPU back."). A
+control session carried it out at 10:24 to 10:26 UTC: it stopped and
+disabled `scenecraft-engine` and `scenecraft-frontend` and moved both
+unit files to `~/.scenecraft/systemd-units-removed-2026-12-21/`.
+
+Checked on 2026-12-24: nothing listens on 3400, 8890 or 8891, systemd
+knows neither unit, and the public URL answers 502 because its tunnel
+route still points at port 3400. Code, venv, `node_modules` and
+`~/.scenecraft/projects` are untouched.
+
+Do not start SceneCraft again unless the originator asks for it. A dead
+port here is the intended state, not a fault to repair. The rest of
+this guide describes the setup as it ran from 2026-12-19 to 2026-12-21.
+
+To put the services back when the originator asks (untested, these
+commands were not run):
+
+    export XDG_RUNTIME_DIR=/run/user/$(id -u)
+    cp ~/.scenecraft/systemd-units-removed-2026-12-21/scenecraft-*.service \
+       ~/.config/systemd/user/
+    systemctl --user daemon-reload
+    systemctl --user enable --now scenecraft-engine scenecraft-frontend
+
+The headless husk of the scenecraft-prism project (engine on
+127.0.0.1:8990 and 8991, frontend on 127.0.0.1:3410, started by
+`husk/start.sh` in that repo) is a second copy of the same two
+processes. It has no service, so it does not survive a reboot. Start it
+for the length of a test and stop it with `husk/stop.sh` afterwards.
+
+## Layout
 
 Two repos, each on a local branch `box-setup` (not pushed):
 
