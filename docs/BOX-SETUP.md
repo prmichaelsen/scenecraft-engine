@@ -9,7 +9,8 @@ summary: >
   installed and run on the reflect box without API keys: venv install,
   two systemd user services bound to 127.0.0.1, one public hostname on
   the existing Cloudflare tunnel with SceneCraft's own login, and the
-  code fixes the April code needed. Every command was run on 2026-12-19
+  code fixes the April code needed, and the 2026-12-30 TanStack Start
+  XSS upgrade (GHSA-qx66-fv34-fjm8, react-start 1.168.61). Every command was run on 2026-12-19
   unless marked untested. Since 2026-12-21 both services are stopped
   and their unit files removed, by the originator's order; the first
   section says where the files are and how to put them back. Also:
@@ -17,19 +18,22 @@ summary: >
   systemd-units-removed-2026-12-21, scenecraft setup, install scenecraft,
   run scenecraft on the box, scenecraft-engine install, scenecraft
   systemd, scenecraft tunnel, scenecraft login, bootstrap admin, vite
-  proxy, SCENECRAFT_PROXY_BACKEND, scenecraft.admin_password.
+  proxy, SCENECRAFT_PROXY_BACKEND, scenecraft.admin_password, react-start
+  upgrade, reflected XSS, scenecraft lockfile.
 rationale: >
   The engine README is stale (describes an older tool) and the April code
   predates the engine's auth, so a future agent re-installing SceneCraft
   needs the working sequence and the fixes in one place.
 applies: >
   installing SceneCraft, restarting or debugging the SceneCraft services,
-  moving SceneCraft to another box, adding a SceneCraft hostname
+  moving SceneCraft to another box, adding a SceneCraft hostname,
+  upgrading TanStack Start or auditing the SceneCraft frontends
 seeded_questions:
   - "How do I run SceneCraft on the box?"
   - "Where do the SceneCraft services live and what ports?"
   - "scenecraft engine install without api keys"
   - "Why does the SceneCraft frontend need a vite proxy and session gate?"
+  - "Is the TanStack Start XSS fixed in SceneCraft?"
 @scry.entry.end -->
 
 # SceneCraft on the reflect box (no API keys)
@@ -67,9 +71,27 @@ The headless husk of the scenecraft-prism project (engine on
 processes. It has no service, so it does not survive a reboot. Start it
 for the length of a test and stop it with `husk/stop.sh` afterwards.
 
+### TanStack Start security fix (2026-12-30)
+
+Both frontends, `scenecraft` (`box-setup`, commit 05dd536) and
+`scenecraft-prism` (`master`, commit af2c7ab), had a critical reflected
+XSS (GHSA-qx66-fv34-fjm8). Both now use react-start 1.168.61, and their
+`dev` and `start` scripts bind 127.0.0.1. `node_modules` is reinstalled
+in both checkouts. Neither commit was pushed on 2026-12-30.
+
+Checked: both build; the unit tests fail the same way before and after
+(21 in `scenecraft`, 16 in `scenecraft-prism`); a harmless marker sent
+to the GET server functions of a built preview is no longer echoed.
+Not checked: signing in, loading a project and playing the timeline
+against the engine. Do that when the services are put back.
+
+react-start 1.169.0 and later need Vite 8, so this stays on 1.168.
+
 ## Layout
 
-Two repos, each on a local branch `box-setup` (not pushed):
+Two repos. This setup was built on a branch `box-setup` in each. As of
+2026-12-30 the frontend checkout is on `box-setup`, and the engine
+checkout is on `chat-model-sonnet-5-5`, which contains its `box-setup`.
 
 | part     | path                                          | listens         |
 |----------|-----------------------------------------------|-----------------|
